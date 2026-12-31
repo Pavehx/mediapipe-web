@@ -1,0 +1,1404 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>MediaPipe — Pavel Mena</title>
+  <script src="https://cdn.jsdelivr.net/npm/gsap@3.12.5/dist/gsap.min.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@600;700;800&display=swap" rel="stylesheet" />
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    /* Misma duración y curva exacta que power2.inOut de GSAP */
+    :root {
+      --duracion-tema: 0.95s;
+      --curva-tema: cubic-bezier(0.45, 0, 0.55, 1);
+
+      /* Tema DÍA (nube crema + cielo azul + tonos salvia/terracota) */
+      --superficie: rgba(255, 253, 247, 0.94);
+      --superficie-solida: #fffdf7;
+      --borde: #1e293b;
+      --texto: #1e293b;
+      --texto-suave: #475569;
+      --sombra: #1e293b;
+      --card-aristas: #fcece8;
+      --card-vertices: #eef5e9;
+      --card-gesto: #ffffff;
+      --titulo-color: #fffdf7;
+      --titulo-sombra: #1e293b;
+      --slider-aristas: #e07a5f;
+      --slider-vertices: #6a994e;
+      --valor-aristas: #c45d42;
+      --valor-vertices: #4d7835;
+      --btn-mini-bg: #7da657;
+      --btn-mini-hover: #658d42;
+      --btn-principal-bg: #5ea0e6;
+      --btn-principal-hover: #498bd1;
+      --btn-principal-texto: #fffdf7;
+      --dim-color: #5b4b8a;
+    }
+
+    /* Tema ATARDECER / NOCHE (morado más claro y suave + durazno/salvia) */
+    body.tema-noche {
+      --superficie: rgba(86, 66, 110, 0.9);
+      --superficie-solida: #584470;
+      --borde: #2e2040;
+      --texto: #fff3eb;
+      --texto-suave: #e6cce0;
+      --sombra: #2e2040;
+      --card-aristas: #6e4e6e;
+      --card-vertices: #5b527a;
+      --card-gesto: #654e80;
+      --titulo-color: #ffefe3;
+      --titulo-sombra: #3a2652;
+      --slider-aristas: #f4976c;
+      --slider-vertices: #9dc8a4;
+      --valor-aristas: #ffc4a8;
+      --valor-vertices: #c2e5c7;
+      --btn-mini-bg: #9b72a6;
+      --btn-mini-hover: #b084bd;
+      --btn-principal-bg: #f4976c;
+      --btn-principal-hover: #e58357;
+      --btn-principal-texto: #fff3eb;
+      --dim-color: #f7c8d0;
+    }
+
+    body {
+      font-family: "Nunito", system-ui, -apple-system, sans-serif;
+      color: var(--texto);
+      min-height: 100vh;
+      overflow-x: hidden;
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 1.5rem 1rem 2.5rem;
+      gap: 0.9rem;
+    }
+
+    /* Transición 100% sincronizada */
+    .subtitulo,
+    .tabs-fuente,
+    .tabs-modo,
+    .info-bar,
+    .badge,
+    #dimensiones,
+    .panel,
+    .card-estilo,
+    .tarjeta-gesto,
+    .popup-gesto,
+    .contenedor,
+    .btn-principal,
+    .btn-mini,
+    .opcion,
+    .valor,
+    .panel-titulo,
+    .texto-portal-desc,
+    .grupo-label,
+    .tab-btn,
+    h1 {
+      transition:
+        background-color var(--duracion-tema) var(--curva-tema),
+        color var(--duracion-tema) var(--curva-tema),
+        border-color var(--duracion-tema) var(--curva-tema),
+        box-shadow var(--duracion-tema) var(--curva-tema),
+        text-shadow var(--duracion-tema) var(--curva-tema);
+    }
+
+    /* Capas de fondo: se alterna z-index para anochecer/amanecer sin flashazo */
+    .bg-layer {
+      position: fixed;
+      inset: 0;
+      background-size: cover;
+      background-position: center;
+      background-repeat: no-repeat;
+      pointer-events: none;
+    }
+    #bgCamara {
+      background-image:
+        url("bg1.png"),
+        linear-gradient(180deg, #5ea0e6 0%, #7eb8f0 56%, #7da657 56%, #5f8c3e 100%);
+      z-index: -3;
+      opacity: 1;
+    }
+    #bgArchivo {
+      background-image:
+        url("bg2.png"),
+        linear-gradient(180deg, #f7a278 0%, #f6c28b 56%, #6f9e62 56%, #4b7444 100%);
+      z-index: -2;
+      opacity: 0;
+    }
+    .grain-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: -1;
+      pointer-events: none;
+      opacity: 0.12;
+      background-image: radial-gradient(#1f2937 0.7px, transparent 0.7px);
+      background-size: 6px 6px;
+    }
+
+    /* Botón flotante de sonido (solo icono, estilo vidrio sincronizado) */
+    .btn-sonido {
+      position: fixed;
+      top: 1.15rem;
+      right: 1.15rem;
+      z-index: 50;
+      width: 46px;
+      height: 46px;
+      border-radius: 50%;
+      background-color: rgba(255, 255, 255, 0.28);
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+      border: 1.5px solid rgba(255, 255, 255, 0.45);
+      color: var(--titulo-color);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      box-shadow: 0 4px 12px rgba(20, 12, 30, 0.18);
+      transition:
+        transform 0.18s cubic-bezier(0.34, 1.56, 0.64, 1),
+        opacity 0.2s ease,
+        background-color var(--duracion-tema) var(--curva-tema),
+        border-color var(--duracion-tema) var(--curva-tema),
+        color var(--duracion-tema) var(--curva-tema);
+    }
+    body.tema-noche .btn-sonido {
+      background-color: rgba(45, 28, 62, 0.48);
+      border-color: rgba(255, 235, 220, 0.28);
+    }
+    .btn-sonido:hover {
+      transform: translateY(-2px) scale(1.05);
+    }
+    .btn-sonido:active {
+      transform: scale(0.92);
+    }
+    .btn-sonido.silenciado {
+      opacity: 0.72;
+    }
+
+    /* Encabezado limpio */
+    header {
+      text-align: center;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 0.2rem;
+    }
+    h1 {
+      font-family: "Fredoka", system-ui, sans-serif;
+      font-size: clamp(1.7rem, 4vw, 2.3rem);
+      color: var(--titulo-color);
+      text-shadow: 0 3px 0 var(--titulo-sombra), 0 6px 16px rgba(30, 41, 59, 0.35);
+      letter-spacing: 0.4px;
+    }
+    .subtitulo {
+      background-color: transparent;
+      border: none;
+      box-shadow: none;
+      padding: 0.1rem 0.5rem;
+      font-size: 0.96rem;
+      font-weight: 700;
+      color: var(--titulo-color);
+      text-shadow: 0 2px 6px rgba(20, 12, 30, 0.45);
+      letter-spacing: 0.2px;
+    }
+
+    /* Dos grupos de controles con indicador deslizante tipo agua */
+    .fila-tabs {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 1.1rem;
+      justify-content: center;
+      align-items: center;
+    }
+    .grupo-control {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 0.28rem;
+    }
+    .grupo-label {
+      font-size: 0.7rem;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.8px;
+      color: var(--titulo-color);
+      text-shadow: 0 1.5px 0 var(--titulo-sombra);
+    }
+
+    /* Grupo 1: Fuente -> Píldora ilustrada */
+    .tabs-fuente {
+      position: relative;
+      display: flex;
+      background-color: var(--superficie-solida);
+      padding: 4px;
+      border-radius: 999px;
+      border: 3px solid var(--borde);
+      box-shadow: 0 4px 0 var(--sombra);
+    }
+    .tabs-fuente .indicador {
+      position: absolute;
+      top: 4px;
+      bottom: 4px;
+      left: 4px;
+      border-radius: 999px;
+      background-color: #5ea0e6;
+      border: 2px solid var(--borde);
+      z-index: 0;
+      pointer-events: none;
+    }
+    .tabs-fuente .tab-btn {
+      position: relative;
+      z-index: 1;
+      background-color: transparent;
+      color: #1e293b;
+      border: none;
+      padding: 0.48rem 1.05rem;
+      border-radius: 999px;
+      font-family: "Fredoka", sans-serif;
+      font-weight: 600;
+      cursor: pointer;
+      font-size: 0.9rem;
+    }
+    body.tema-noche .tabs-fuente .tab-btn,
+    body.tema-noche .tabs-fuente .tab-btn.activo {
+      color: #fff3eb;
+    }
+
+    /* Grupo 2: Modo -> Pestañas suaves translúcidas (texto SIEMPRE blanco) */
+    .tabs-modo {
+      position: relative;
+      display: flex;
+      background-color: rgba(255, 255, 255, 0.22);
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+      padding: 4px;
+      border-radius: 12px;
+      border: 1.5px solid rgba(255, 255, 255, 0.35);
+      box-shadow: none;
+    }
+    body.tema-noche .tabs-modo {
+      background-color: rgba(45, 28, 62, 0.35);
+      border-color: rgba(255, 235, 220, 0.25);
+    }
+    .tabs-modo .indicador {
+      position: absolute;
+      top: 4px;
+      bottom: 4px;
+      left: 4px;
+      border-radius: 8px;
+      background-color: #7da657;
+      border: none;
+      z-index: 0;
+      pointer-events: none;
+    }
+    .tabs-modo .tab-btn {
+      position: relative;
+      z-index: 1;
+      background-color: transparent;
+      color: #fffdf7;
+      border: none;
+      padding: 0.46rem 1.05rem;
+      border-radius: 8px;
+      font-family: "Fredoka", sans-serif;
+      font-weight: 600;
+      cursor: pointer;
+      font-size: 0.9rem;
+    }
+    .tabs-modo .tab-btn.activo,
+    .tabs-modo .tab-btn.activo-portal {
+      color: #fffdf7;
+    }
+    body.tema-noche .tabs-modo .tab-btn,
+    body.tema-noche .tabs-modo .tab-btn.activo,
+    body.tema-noche .tabs-modo .tab-btn.activo-portal {
+      color: #fff3eb;
+    }
+
+    /* Estado y Tamaño en una sola barra sutil de vidrio */
+    .info-bar {
+      display: inline-flex;
+      flex-wrap: wrap;
+      gap: 0.65rem;
+      justify-content: center;
+      align-items: center;
+      background-color: rgba(255, 255, 255, 0.24);
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+      border: 1.5px solid rgba(255, 255, 255, 0.35);
+      border-radius: 999px;
+      padding: 0.32rem 1rem;
+    }
+    body.tema-noche .info-bar {
+      background-color: rgba(45, 28, 62, 0.42);
+      border-color: rgba(255, 235, 220, 0.22);
+    }
+    .badge {
+      background-color: transparent;
+      border: none;
+      box-shadow: none;
+      padding: 0.1rem 0.2rem;
+      font-size: 0.84rem;
+      font-weight: 700;
+      color: var(--titulo-color);
+      text-shadow: 0 1px 4px rgba(20, 12, 30, 0.35);
+    }
+    #dimensiones {
+      color: var(--titulo-color);
+      opacity: 0.9;
+      padding-left: 0.7rem;
+      border-left: 1.5px solid rgba(255, 255, 255, 0.35);
+    }
+
+    /* Visor principal */
+    .contenedor {
+      position: relative;
+      width: min(760px, 100%);
+      aspect-ratio: 16 / 9;
+      background-color: #141923;
+      border-radius: 22px;
+      overflow: hidden;
+      border: 4px solid var(--borde);
+      box-shadow: 0 8px 0 var(--sombra), 0 18px 36px rgba(20, 12, 30, 0.38);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    video, img.media-fondo, canvas {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      object-fit: contain;
+    }
+    canvas { pointer-events: none; }
+    .espejo { transform: scaleX(-1); }
+    .oculto { display: none !important; }
+
+    /* Pop-ups de Modo Gestos */
+    .popup-gesto {
+      position: absolute;
+      top: 14px;
+      width: 138px;
+      height: 138px;
+      background-color: var(--superficie);
+      border: 3px solid var(--borde);
+      border-radius: 16px;
+      padding: 0.38rem;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow: 0 5px 0 var(--sombra);
+      pointer-events: none;
+      transform: scale(0.75);
+      opacity: 0;
+      transition: transform 0.2s cubic-bezier(.34,1.56,.64,1), opacity 0.18s ease, background-color var(--duracion-tema) var(--curva-tema);
+    }
+    .popup-gesto.visible { transform: scale(1); opacity: 1; }
+    .popup-gesto img {
+      width: 100%;
+      height: 100%;
+      object-fit: contain;
+      border-radius: 10px;
+    }
+    #popupIzq { left: 14px; }
+    #popupDer { right: 14px; }
+
+    /* Aristas y Vértices separados en 2 tarjetas distintas */
+    .fila-estilos {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.85rem;
+      width: min(760px, 100%);
+      justify-content: center;
+    }
+    .card-estilo {
+      flex: 1 1 280px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 0.85rem;
+      padding: 0.72rem 1.15rem;
+      border-radius: 16px;
+      border: 3px solid var(--borde);
+      box-shadow: 0 4px 0 var(--sombra);
+      font-size: 0.88rem;
+      font-weight: 800;
+      color: var(--texto);
+    }
+    .card-aristas { background-color: var(--card-aristas); }
+    .card-vertices { background-color: var(--card-vertices); }
+
+    /* Cuadro de color 100% relleno sin borde/padding interior */
+    .color-wrap {
+      width: 34px;
+      height: 28px;
+      border-radius: 8px;
+      border: 2.5px solid var(--borde);
+      overflow: hidden;
+      flex-shrink: 0;
+      box-shadow: 0 2px 0 var(--sombra);
+      cursor: pointer;
+    }
+    .color-wrap input[type="color"] {
+      width: 100%;
+      height: 100%;
+      border: none;
+      padding: 0;
+      margin: 0;
+      background-color: transparent;
+      display: block;
+      cursor: pointer;
+      -webkit-appearance: none;
+      appearance: none;
+    }
+    .color-wrap input[type="color"]::-webkit-color-swatch-wrapper { padding: 0; }
+    .color-wrap input[type="color"]::-webkit-color-swatch { border: none; border-radius: 0; }
+    .color-wrap input[type="color"]::-moz-color-swatch { border: none; border-radius: 0; }
+
+    .opcion { display: flex; align-items: center; gap: 0.45rem; color: var(--texto); }
+    .opcion input[type="range"] { width: 85px; cursor: pointer; accent-color: var(--slider-aristas); }
+    .card-vertices .opcion input[type="range"] { accent-color: var(--slider-vertices); }
+    .valor { min-width: 30px; text-align: right; color: var(--valor-aristas); font-weight: 800; }
+    .card-vertices .valor { color: var(--valor-vertices); }
+
+    /* Paneles generales */
+    .panel {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 1rem;
+      justify-content: center;
+      align-items: center;
+      background-color: var(--superficie);
+      border: 3px solid var(--borde);
+      padding: 0.85rem 1.25rem;
+      border-radius: 18px;
+      width: min(760px, 100%);
+      font-size: 0.85rem;
+      font-weight: 700;
+      box-shadow: 0 5px 0 var(--sombra);
+      color: var(--texto);
+    }
+    .panel-gestos { display: block; width: min(760px, 100%); }
+    .panel-titulo {
+      text-align: center;
+      font-family: "Fredoka", sans-serif;
+      font-weight: 600;
+      color: var(--texto);
+      font-size: 0.95rem;
+      margin-bottom: 0.7rem;
+    }
+    .grid-gestos {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(105px, 1fr));
+      gap: 0.65rem;
+      align-items: start;
+      width: 100%;
+    }
+    .tarjeta-gesto {
+      background-color: var(--card-gesto);
+      border: 2.5px solid var(--borde);
+      border-radius: 14px;
+      padding: 0.6rem 0.4rem;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 0.45rem;
+      height: fit-content;
+      align-self: start;
+      box-shadow: 0 3px 0 var(--sombra);
+    }
+    .tarjeta-gesto img {
+      width: 60px;
+      height: 60px;
+      object-fit: contain;
+      border-radius: 8px;
+      background-color: rgba(15, 23, 42, 0.08);
+    }
+    .emoji-label { font-size: 1.35rem; line-height: 1; }
+    .btn-mini {
+      background-color: var(--btn-mini-bg);
+      color: #fffdf7;
+      border: 2px solid var(--borde);
+      padding: 0.28rem 0.55rem;
+      border-radius: 8px;
+      font-size: 0.72rem;
+      font-weight: 800;
+      cursor: pointer;
+      white-space: nowrap;
+      box-shadow: 0 2px 0 var(--sombra);
+    }
+    .btn-mini:hover { background-color: var(--btn-mini-hover); }
+
+    .panel-portal {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: center;
+      gap: 1.25rem;
+    }
+    .preview-portal {
+      width: 120px;
+      height: 75px;
+      border-radius: 12px;
+      object-fit: cover;
+      border: 3px solid var(--borde);
+      box-shadow: 0 3px 0 var(--sombra);
+      background-color: #f1f5f9;
+    }
+    .texto-portal-desc {
+      color: var(--texto-suave);
+      font-size: 0.82rem;
+      margin-bottom: 0.5rem;
+    }
+
+    /* Un solo botón principal con animación GSAP */
+    .controles { display: flex; flex-wrap: wrap; gap: 0.75rem; justify-content: center; }
+    .btn-principal {
+      background-color: var(--btn-principal-bg);
+      color: var(--btn-principal-texto);
+      border: 3px solid var(--borde);
+      padding: 0.7rem 1.5rem;
+      min-width: 220px;
+      text-align: center;
+      border-radius: 14px;
+      font-family: "Fredoka", sans-serif;
+      font-weight: 600;
+      cursor: pointer;
+      font-size: 1rem;
+      box-shadow: 0 4px 0 var(--sombra);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+    }
+    .btn-principal:hover { background-color: var(--btn-principal-hover); }
+    .btn-principal:disabled { opacity: 0.55; cursor: not-allowed; }
+    .btn-texto { display: inline-block; }
+    input[type="file"] { display: none; }
+
+    /* Hover suave para Fuente, Modo, Botón Principal y Cambiar */
+    .tabs-fuente .tab-btn:hover,
+    .tabs-modo .tab-btn:hover {
+      transform: translateY(-1px);
+      opacity: 0.85;
+    }
+    .btn-principal:hover:not(:disabled),
+    .btn-mini:hover {
+      transform: translateY(-2px);
+      filter: brightness(1.04);
+    }
+    .btn-principal:active:not(:disabled),
+    .btn-mini:active {
+      transform: translateY(2px);
+    }
+    .tabs-fuente .tab-btn,
+    .tabs-modo .tab-btn,
+    .btn-principal,
+    .btn-mini {
+      transition:
+        transform 0.18s cubic-bezier(0.34, 1.56, 0.64, 1),
+        filter 0.18s ease,
+        opacity 0.18s ease,
+        background-color var(--duracion-tema) var(--curva-tema),
+        color var(--duracion-tema) var(--curva-tema),
+        border-color var(--duracion-tema) var(--curva-tema),
+        box-shadow var(--duracion-tema) var(--curva-tema);
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Botón flotante de sonido (solo icono) -->
+  <button id="btnSonido" class="btn-sonido" aria-label="Silenciar o activar sonido" title="Sonido activado">
+    <svg id="iconoSonidoOn" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+      <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
+      <path d="M15.54 8.46a5 5 0 0 1 0 7.07"></path>
+      <path d="M19.07 4.93a10 10 0 0 1 0 14.14"></path>
+    </svg>
+    <svg id="iconoSonidoOff" class="oculto" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+      <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
+      <line x1="23" y1="9" x2="17" y2="15"></line>
+      <line x1="17" y1="9" x2="23" y2="15"></line>
+    </svg>
+  </button>
+
+  <!-- Capas de fondo ilustradas (día <-> atardecer sin flashazo) -->
+  <div id="bgCamara" class="bg-layer"></div>
+  <div id="bgArchivo" class="bg-layer"></div>
+  <div class="grain-overlay"></div>
+
+  <header class="anim-entrada">
+    <h1>MediaPipe — Pavel Mena</h1>
+    <div id="subtituloDinamico" class="subtitulo">Cámara en vivo · Haz gestos frente a la cámara</div>
+  </header>
+
+  <!-- Dos grupos con indicador líquido deslizante -->
+  <div class="fila-tabs anim-entrada">
+    <div class="grupo-control">
+      <span class="grupo-label">Fuente</span>
+      <div class="tabs-fuente" id="grupoFuente">
+        <div class="indicador" id="indicadorFuente"></div>
+        <button id="tabCamara" class="tab-btn activo">Cámara</button>
+        <button id="tabArchivo" class="tab-btn">Foto / Video</button>
+      </div>
+    </div>
+
+    <div class="grupo-control">
+      <span class="grupo-label">Modo</span>
+      <div class="tabs-modo" id="grupoModo">
+        <div class="indicador" id="indicadorModo"></div>
+        <button id="tabModoGestos" class="tab-btn activo">Gestos</button>
+        <button id="tabModoPortal" class="tab-btn">Portal</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="info-bar anim-entrada">
+    <div id="estado" class="badge">Cargando modelo de IA...</div>
+    <div id="dimensiones" class="badge">Tamaño: -- × -- px</div>
+  </div>
+
+  <div class="contenedor anim-entrada">
+    <video id="webcam" autoplay playsinline class="espejo"></video>
+    <video id="videoArchivo" controls playsinline class="oculto"></video>
+    <img id="imagenArchivo" alt="Vista previa" class="media-fondo oculto" />
+    <canvas id="output_canvas"></canvas>
+
+    <div id="popupIzq" class="popup-gesto">
+      <img id="popupImgIzq" alt="Gesto izquierda" />
+    </div>
+    <div id="popupDer" class="popup-gesto">
+      <img id="popupImgDer" alt="Gesto derecha" />
+    </div>
+  </div>
+
+  <!-- Un solo botón principal que transiciona con GSAP -->
+  <div class="controles anim-entrada">
+    <button id="btnAccionPrincipal" class="btn-principal" disabled>
+      <span id="textoBtnPrincipal" class="btn-texto">Activar Cámara</span>
+    </button>
+    <input id="inputArchivo" type="file" accept="image/*,video/*" />
+  </div>
+
+  <!-- Dos tarjetas separadas: Aristas y Vértices -->
+  <div class="fila-estilos anim-entrada">
+    <div class="card-estilo card-aristas">
+      <label class="opcion">
+        Aristas:
+        <span class="color-wrap"><input type="color" id="colorAristas" value="#e07a5f" /></span>
+      </label>
+      <label class="opcion">
+        Grosor:
+        <input type="range" id="grosorAristas" min="1" max="10" value="3" />
+        <span id="valGrosor" class="valor">3px</span>
+      </label>
+    </div>
+
+    <div class="card-estilo card-vertices">
+      <label class="opcion">
+        Vértices:
+        <span class="color-wrap"><input type="color" id="colorVertices" value="#7da657" /></span>
+      </label>
+      <label class="opcion">
+        Tamaño:
+        <input type="range" id="radioVertices" min="1" max="12" value="4" />
+        <span id="valRadio" class="valor">4px</span>
+      </label>
+    </div>
+  </div>
+
+  <!-- Panel Modo Gestos -->
+  <div id="panelGestos" class="panel panel-gestos anim-entrada">
+    <div class="panel-titulo">Sube tu propia imagen para cada gesto</div>
+    <div id="gridGestos" class="grid-gestos"></div>
+  </div>
+
+  <!-- Panel Modo Portal -->
+  <div id="panelPortal" class="panel panel-portal oculto">
+    <img id="previewPortal" class="preview-portal" alt="Imagen del portal" />
+    <div>
+      <div style="font-family: 'Fredoka', sans-serif; font-weight: 600; margin-bottom: 0.25rem;">Imagen oculta del Portal</div>
+      <div class="texto-portal-desc">Forma una "L" con cada mano para abrir el marco.</div>
+      <label for="inputPortal" class="btn-mini" style="padding: 0.42rem 0.85rem; font-size: 0.8rem;">Cambiar imagen</label>
+      <input id="inputPortal" type="file" accept="image/*" />
+    </div>
+  </div>
+
+  <script type="module">
+    import {
+      GestureRecognizer,
+      FilesetResolver,
+      DrawingUtils
+    } from "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14";
+
+    const bgCamara = document.getElementById("bgCamara");
+    const bgArchivo = document.getElementById("bgArchivo");
+    const subtituloDinamico = document.getElementById("subtituloDinamico");
+
+    const tabCamara = document.getElementById("tabCamara");
+    const tabArchivo = document.getElementById("tabArchivo");
+    const indicadorFuente = document.getElementById("indicadorFuente");
+
+    const tabModoGestos = document.getElementById("tabModoGestos");
+    const tabModoPortal = document.getElementById("tabModoPortal");
+    const indicadorModo = document.getElementById("indicadorModo");
+
+    const btnAccionPrincipal = document.getElementById("btnAccionPrincipal");
+    const textoBtnPrincipal = document.getElementById("textoBtnPrincipal");
+
+    // Control de sonido soft / chill con Web Audio API
+    let audioCtx;
+    let sonidoActivo = true;
+    const btnSonido = document.getElementById("btnSonido");
+    const iconoSonidoOn = document.getElementById("iconoSonidoOn");
+    const iconoSonidoOff = document.getElementById("iconoSonidoOff");
+
+    btnSonido.addEventListener("click", () => {
+      sonidoActivo = !sonidoActivo;
+      iconoSonidoOn.classList.toggle("oculto", !sonidoActivo);
+      iconoSonidoOff.classList.toggle("oculto", sonidoActivo);
+      btnSonido.classList.toggle("silenciado", !sonidoActivo);
+      btnSonido.title = sonidoActivo ? "Sonido activado" : "Sonido silenciado";
+      if (sonidoActivo) sonarClickChill("tab");
+    });
+
+    function sonarClickChill(tipo = "tab") {
+      if (!sonidoActivo) return;
+      if (!audioCtx) {
+        audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      }
+      if (audioCtx.state === "suspended") audioCtx.resume();
+
+      const ahora = audioCtx.currentTime;
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.type = "sine";
+
+      if (tipo === "tab") {
+        osc.frequency.setValueAtTime(520, ahora);
+        osc.frequency.exponentialRampToValueAtTime(680, ahora + 0.06);
+        gain.gain.setValueAtTime(0.001, ahora);
+        gain.gain.linearRampToValueAtTime(0.07, ahora + 0.015);
+        gain.gain.exponentialRampToValueAtTime(0.001, ahora + 0.12);
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.start(ahora);
+        osc.stop(ahora + 0.13);
+      } else {
+        osc.frequency.setValueAtTime(392, ahora);
+        osc.frequency.exponentialRampToValueAtTime(523.25, ahora + 0.08);
+        gain.gain.setValueAtTime(0.001, ahora);
+        gain.gain.linearRampToValueAtTime(0.09, ahora + 0.018);
+        gain.gain.exponentialRampToValueAtTime(0.001, ahora + 0.22);
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.start(ahora);
+        osc.stop(ahora + 0.23);
+      }
+    }
+
+    // Animación pro de cambio de texto del botón principal con GSAP
+    function animarTextoBoton(nuevoTexto) {
+      gsap.killTweensOf([textoBtnPrincipal, btnAccionPrincipal]);
+
+      gsap.to(btnAccionPrincipal, {
+        scaleX: 0.94,
+        scaleY: 0.94,
+        duration: 0.16,
+        ease: "power2.in",
+        onComplete: () => {
+          gsap.to(btnAccionPrincipal, {
+            scaleX: 1,
+            scaleY: 1,
+            duration: 0.55,
+            ease: "elastic.out(1.2, 0.45)"
+          });
+        }
+      });
+
+      gsap.to(textoBtnPrincipal, {
+        y: -10,
+        opacity: 0,
+        duration: 0.18,
+        ease: "power2.in",
+        onComplete: () => {
+          textoBtnPrincipal.textContent = nuevoTexto;
+          gsap.fromTo(
+            textoBtnPrincipal,
+            { y: 10, opacity: 0 },
+            { y: 0, opacity: 1, duration: 0.35, ease: "back.out(1.7)" }
+          );
+        }
+      });
+    }
+
+    // Color del indicador de Modo (Portal de día usa tu #e07a5f)
+    function colorIndicadorModo(modo, esNoche) {
+      if (modo === "gestos") {
+        return esNoche ? "#9dc8a4" : "#89b664";
+      }
+      return esNoche ? "#f4976c" : "#e07a5f";
+    }
+
+    function moverIndicador(indicador, btnDestino, colorFondo = null, instantaneo = false) {
+      const xDestino = btnDestino.offsetLeft - 4;
+      const anchoDestino = btnDestino.offsetWidth;
+
+      if (instantaneo) {
+        gsap.set(indicador, { x: xDestino, width: anchoDestino });
+        if (colorFondo) gsap.set(indicador, { backgroundColor: colorFondo });
+        return;
+      }
+
+      gsap.to(indicador, {
+        x: xDestino,
+        width: anchoDestino,
+        ...(colorFondo ? { backgroundColor: colorFondo } : {}),
+        duration: 0.55,
+        ease: "elastic.out(1, 0.55)"
+      });
+
+      gsap.fromTo(
+        indicador,
+        { scaleY: 0.82 },
+        { scaleY: 1, duration: 0.5, ease: "elastic.out(1.2, 0.45)" }
+      );
+    }
+
+    window.addEventListener("load", () => {
+      moverIndicador(indicadorFuente, tabCamara, "#5ea0e6", true);
+      moverIndicador(indicadorModo, tabModoGestos, colorIndicadorModo("gestos", false), true);
+    });
+    window.addEventListener("resize", () => {
+      moverIndicador(indicadorFuente, fuenteActual === "camara" ? tabCamara : tabArchivo, null, true);
+      moverIndicador(indicadorModo, modoInteraccion === "gestos" ? tabModoGestos : tabModoPortal, null, true);
+    });
+
+    gsap.from(".anim-entrada", {
+      y: 20,
+      opacity: 0,
+      duration: 0.5,
+      stagger: 0.07,
+      ease: "back.out(1.4)"
+    });
+
+    function efectoSquishy(el) {
+      gsap.fromTo(
+        el,
+        { scaleX: 1.08, scaleY: 0.9 },
+        { scaleX: 1, scaleY: 1, duration: 0.4, ease: "elastic.out(1.2, 0.4)" }
+      );
+    }
+
+    // Transición sincronizada (0.95s, power2.inOut) sin flashazo
+    function animarFondo(irAArchivo) {
+      const objetivo = irAArchivo ? 1 : 0;
+      const actual = Number(gsap.getProperty(bgArchivo, "opacity")) || 0;
+      const distancia = Math.abs(objetivo - actual);
+
+      // Duración proporcional para que al revertir rápido no se sienta lento ni de golpe
+      const duracion = Math.max(0.18, 0.95 * distancia);
+
+      gsap.to(bgArchivo, {
+        opacity: objetivo,
+        duration: duracion,
+        ease: "power2.inOut",
+        overwrite: "auto"
+      });
+    }
+
+    function crearSvgDefault(emoji, colorFondo) {
+      const svg = `
+        <svg xmlns="http://www.w3.org/2000/svg" width="240" height="240" viewBox="0 0 240 240">
+          <rect width="240" height="240" rx="32" fill="${colorFondo}"/>
+          <text x="120" y="156" font-size="118" text-anchor="middle">${emoji}</text>
+        </svg>`;
+      return "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svg);
+    }
+
+    function crearSvgGatito() {
+      const svg = `
+        <svg xmlns="http://www.w3.org/2000/svg" width="1280" height="720" viewBox="0 0 1280 720">
+          <defs>
+            <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+              <stop offset="0%" stop-color="#f472b6"/>
+              <stop offset="50%" stop-color="#c084fc"/>
+              <stop offset="100%" stop-color="#5ea0e6"/>
+            </linearGradient>
+          </defs>
+          <rect width="1280" height="720" fill="url(#bg)"/>
+          <circle cx="220" cy="140" r="90" fill="rgba(255,255,255,0.2)"/>
+          <circle cx="1060" cy="560" r="130" fill="rgba(255,255,255,0.16)"/>
+          <text x="640" y="485" font-size="420" text-anchor="middle">🐱</text>
+        </svg>`;
+      return "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svg);
+    }
+
+    const GESTOS = {
+      Victory: { emoji: "✌️", img: crearSvgDefault("✌️", "#5ea0e6") },
+      Thumb_Up: { emoji: "👍", img: crearSvgDefault("👍", "#7da657") },
+      Open_Palm: { emoji: "🖐️", img: crearSvgDefault("🖐️", "#9b82d6") },
+      Closed_Fist: { emoji: "✊", img: crearSvgDefault("✊", "#e07a5f") },
+      ILoveYou: { emoji: "🤟", img: crearSvgDefault("🤟", "#7c6fa8") },
+      Finger_Heart: { emoji: "🫰", img: crearSvgDefault("🫰", "#d96b98") }
+    };
+
+    const imgPortalObj = new Image();
+    imgPortalObj.src = crearSvgGatito();
+    const previewPortal = document.getElementById("previewPortal");
+    previewPortal.src = imgPortalObj.src;
+
+    document.getElementById("inputPortal").addEventListener("change", (e) => {
+      const archivo = e.target.files[0];
+      if (!archivo) return;
+      const url = URL.createObjectURL(archivo);
+      imgPortalObj.src = url;
+      previewPortal.src = url;
+      imgPortalObj.onload = () => {
+        if (ultimosResultados && fuenteActual === "archivo" && !imagenArchivo.classList.contains("oculto")) {
+          dibujarResultados(ultimosResultados, ultimoAncho, ultimoAlto);
+        }
+      };
+    });
+
+    const gridGestos = document.getElementById("gridGestos");
+    Object.entries(GESTOS).forEach(([clave, info]) => {
+      const card = document.createElement("div");
+      card.className = "tarjeta-gesto";
+      card.innerHTML = `
+        <img id="preview_${clave}" src="${info.img}" alt="${info.emoji}" />
+        <div class="emoji-label">${info.emoji}</div>
+        <label for="file_${clave}" class="btn-mini">Cambiar</label>
+        <input id="file_${clave}" type="file" accept="image/*" />
+      `;
+      gridGestos.appendChild(card);
+
+      card.querySelector(`#file_${clave}`).addEventListener("change", (e) => {
+        const archivo = e.target.files[0];
+        if (!archivo) return;
+        const url = URL.createObjectURL(archivo);
+        GESTOS[clave].img = url;
+        document.getElementById(`preview_${clave}`).src = url;
+      });
+    });
+
+    function distancia(a, b) { return Math.hypot(a.x - b.x, a.y - b.y); }
+    function esCorazonCoreano(landmarks) {
+      if (!landmarks || landmarks.length < 21) return false;
+      const escalaMano = distancia(landmarks[0], landmarks[9]) || 0.1;
+      const distPulgarIndice = distancia(landmarks[4], landmarks[8]);
+      const medioDoblado = distancia(landmarks[12], landmarks[0]) < distancia(landmarks[10], landmarks[0]);
+      const anularDoblado = distancia(landmarks[16], landmarks[0]) < distancia(landmarks[14], landmarks[0]);
+      const meniqueDoblado = distancia(landmarks[20], landmarks[0]) < distancia(landmarks[18], landmarks[0]);
+      return distPulgarIndice < escalaMano * 0.42 && medioDoblado && anularDoblado && meniqueDoblado;
+    }
+
+    const panelGestos = document.getElementById("panelGestos");
+    const panelPortal = document.getElementById("panelPortal");
+    const webcam = document.getElementById("webcam");
+    const videoArchivo = document.getElementById("videoArchivo");
+    const imagenArchivo = document.getElementById("imagenArchivo");
+    const canvas = document.getElementById("output_canvas");
+    const ctx = canvas.getContext("2d");
+    const inputArchivo = document.getElementById("inputArchivo");
+    const estado = document.getElementById("estado");
+    const dimensionesEl = document.getElementById("dimensiones");
+    const popupIzq = document.getElementById("popupIzq");
+    const popupImgIzq = document.getElementById("popupImgIzq");
+    const popupDer = document.getElementById("popupDer");
+    const popupImgDer = document.getElementById("popupImgDer");
+    const colorAristas = document.getElementById("colorAristas");
+    const grosorAristas = document.getElementById("grosorAristas");
+    const colorVertices = document.getElementById("colorVertices");
+    const radioVertices = document.getElementById("radioVertices");
+    const valGrosor = document.getElementById("valGrosor");
+    const valRadio = document.getElementById("valRadio");
+
+    let gestureRecognizer;
+    let runningModeActual = "VIDEO";
+    let fuenteActual = "camara";
+    let modoInteraccion = "gestos";
+    let camaraActiva = false;
+    let ultimoTiempoCam = -1;
+    let ultimoTiempoVid = -1;
+    let urlArchivoActual = null;
+    let frameId = null;
+    let ultimosResultados = null;
+    let ultimoAncho = 0;
+    let ultimoAlto = 0;
+
+    function actualizarSubtitulo() {
+      const f = fuenteActual === "camara" ? "Cámara en vivo" : "Foto / Video";
+      const m = modoInteraccion === "gestos" ? "Haz gestos con tus manos" : "Forma una L con cada mano";
+      subtituloDinamico.textContent = `${f} · ${m}`;
+      gsap.fromTo(subtituloDinamico, { opacity: 0.4, y: -3 }, { opacity: 1, y: 0, duration: 0.3 });
+    }
+
+    function actualizarEtiquetasEstilo() {
+      valGrosor.textContent = `${grosorAristas.value}px`;
+      valRadio.textContent = `${radioVertices.value}px`;
+      if (ultimosResultados && fuenteActual === "archivo" && !imagenArchivo.classList.contains("oculto")) {
+        dibujarResultados(ultimosResultados, ultimoAncho, ultimoAlto);
+      }
+    }
+    [colorAristas, grosorAristas, colorVertices, radioVertices].forEach((el) =>
+      el.addEventListener("input", actualizarEtiquetasEstilo)
+    );
+
+    function ocultarPopups() {
+      popupIzq.classList.remove("visible");
+      popupDer.classList.remove("visible");
+    }
+
+    async function asegurarRunningMode(nuevoMode) {
+      if (gestureRecognizer && runningModeActual !== nuevoMode) {
+        await gestureRecognizer.setOptions({ runningMode: nuevoMode });
+        runningModeActual = nuevoMode;
+      }
+    }
+
+    async function iniciarMediaPipe() {
+      const vision = await FilesetResolver.forVisionTasks(
+        "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/wasm"
+      );
+      gestureRecognizer = await GestureRecognizer.createFromOptions(vision, {
+        baseOptions: {
+          modelAssetPath:
+            "https://storage.googleapis.com/mediapipe-models/gesture_recognizer/gesture_recognizer/float16/1/gesture_recognizer.task",
+          delegate: "GPU"
+        },
+        runningMode: "VIDEO",
+        numHands: 2,
+        minHandDetectionConfidence: 0.4,
+        minHandPresenceConfidence: 0.4,
+        minTrackingConfidence: 0.4
+      });
+      estado.textContent = "Modelo listo";
+      btnAccionPrincipal.disabled = false;
+    }
+
+    function cambiarFuente(nuevaFuente) {
+      if (fuenteActual === nuevaFuente) return;
+      fuenteActual = nuevaFuente;
+      const esNoche = nuevaFuente === "archivo";
+
+      detenerCamara(false);
+      if (frameId) cancelAnimationFrame(frameId);
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      ocultarPopups();
+      ultimosResultados = null;
+      dimensionesEl.textContent = "Tamaño: -- × -- px";
+
+      gsap.to(indicadorModo, {
+        backgroundColor: colorIndicadorModo(modoInteraccion, esNoche),
+        duration: 0.95,
+        ease: "power2.inOut"
+      });
+
+      if (!esNoche) {
+        document.body.classList.remove("tema-noche");
+        moverIndicador(indicadorFuente, tabCamara, "#5ea0e6");
+        animarFondo(false);
+        tabCamara.classList.add("activo");
+        tabArchivo.classList.remove("activo");
+        webcam.classList.remove("oculto");
+        videoArchivo.classList.add("oculto");
+        videoArchivo.pause();
+        imagenArchivo.classList.add("oculto");
+        canvas.classList.add("espejo");
+        estado.textContent = gestureRecognizer ? "Cámara lista" : "Cargando modelo...";
+        animarTextoBoton("Activar Cámara");
+      } else {
+        document.body.classList.add("tema-noche");
+        moverIndicador(indicadorFuente, tabArchivo, "#f4976c");
+        animarFondo(true);
+        tabArchivo.classList.add("activo");
+        tabCamara.classList.remove("activo");
+        webcam.classList.add("oculto");
+        canvas.classList.remove("espejo");
+        estado.textContent = "Sube una foto o video";
+        animarTextoBoton("Elegir Foto o Video");
+      }
+      actualizarSubtitulo();
+    }
+
+    function cambiarModoInteraccion(nuevoModo) {
+      if (modoInteraccion === nuevoModo) return;
+      modoInteraccion = nuevoModo;
+      const esNoche = fuenteActual === "archivo";
+      ocultarPopups();
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+      if (nuevoModo === "gestos") {
+        moverIndicador(indicadorModo, tabModoGestos, colorIndicadorModo("gestos", esNoche));
+        tabModoGestos.classList.add("activo");
+        tabModoPortal.classList.remove("activo-portal");
+        panelGestos.classList.remove("oculto");
+        panelPortal.classList.add("oculto");
+        gsap.fromTo(panelGestos, { opacity: 0, y: 10 }, { opacity: 1, y: 0, duration: 0.3 });
+      } else {
+        moverIndicador(indicadorModo, tabModoPortal, colorIndicadorModo("portal", esNoche));
+        tabModoGestos.classList.remove("activo");
+        tabModoPortal.classList.add("activo-portal");
+        panelGestos.classList.add("oculto");
+        panelPortal.classList.remove("oculto");
+        gsap.fromTo(panelPortal, { opacity: 0, y: 10 }, { opacity: 1, y: 0, duration: 0.3 });
+      }
+      actualizarSubtitulo();
+
+      if (ultimosResultados && fuenteActual === "archivo" && !imagenArchivo.classList.contains("oculto")) {
+        dibujarResultados(ultimosResultados, ultimoAncho, ultimoAlto);
+      }
+    }
+
+    tabCamara.addEventListener("click", () => cambiarFuente("camara"));
+    tabArchivo.addEventListener("click", () => cambiarFuente("archivo"));
+    tabModoGestos.addEventListener("click", () => cambiarModoInteraccion("gestos"));
+    tabModoPortal.addEventListener("click", () => cambiarModoInteraccion("portal"));
+
+    // Conectar sonido soft/chill a todos los botones
+    [tabCamara, tabArchivo, tabModoGestos, tabModoPortal].forEach((btn) => {
+      btn.addEventListener("click", () => sonarClickChill("tab"));
+    });
+    btnAccionPrincipal.addEventListener("click", () => sonarClickChill("principal"));
+    document.querySelectorAll(".btn-mini").forEach((btn) => {
+      btn.addEventListener("click", () => sonarClickChill("principal"));
+    });
+
+    function dibujarImagenFondoPortal(poligono) {
+      const w = canvas.width;
+      const h = canvas.height;
+      ctx.save();
+      ctx.beginPath();
+      ctx.moveTo(poligono[0].x * w, poligono[0].y * h);
+      for (let i = 1; i < poligono.length; i++) {
+        ctx.lineTo(poligono[i].x * w, poligono[i].y * h);
+      }
+      ctx.closePath();
+
+      ctx.save();
+      ctx.clip();
+      if (fuenteActual === "camara") {
+        ctx.translate(w, 0);
+        ctx.scale(-1, 1);
+      }
+      ctx.drawImage(imgPortalObj, 0, 0, w, h);
+      ctx.restore();
+
+      ctx.strokeStyle = "#f4976c";
+      ctx.lineWidth = 5;
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    function dibujarResultados(resultados, anchoOrigen, altoOrigen) {
+      ultimosResultados = resultados;
+      ultimoAncho = anchoOrigen;
+      ultimoAlto = altoOrigen;
+
+      canvas.width = anchoOrigen;
+      canvas.height = altoOrigen;
+      dimensionesEl.textContent = `Tamaño: ${anchoOrigen} × ${altoOrigen} px`;
+
+      ctx.save();
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+      const numManos = resultados.landmarks ? resultados.landmarks.length : 0;
+
+      if (modoInteraccion === "portal") {
+        ocultarPopups();
+        let portalAbierto = false;
+
+        if (numManos >= 2) {
+          const manosOrd = [...resultados.landmarks].sort((a, b) => a[0].x - b[0].x);
+          const m1 = manosOrd[0];
+          const m2 = manosOrd[1];
+          dibujarImagenFondoPortal([m1[8], m2[8], m2[4], m1[4]]);
+          portalAbierto = true;
+        }
+
+        if (numManos > 0) {
+          const drawingUtils = new DrawingUtils(ctx);
+          const grosor = Number(grosorAristas.value);
+          const radio = Number(radioVertices.value);
+          for (const landmarks of resultados.landmarks) {
+            drawingUtils.drawConnectors(landmarks, GestureRecognizer.HAND_CONNECTIONS, {
+              color: colorAristas.value,
+              lineWidth: grosor
+            });
+            drawingUtils.drawLandmarks(landmarks, {
+              color: colorVertices.value,
+              lineWidth: Math.max(1, grosor * 0.5),
+              radius: radio
+            });
+          }
+        }
+
+        estado.textContent = portalAbierto ? "Portal abierto (2 manos)" : `Manos detectadas: ${numManos}/2`;
+        ctx.restore();
+        return;
+      }
+
+      if (numManos > 0) {
+        const drawingUtils = new DrawingUtils(ctx);
+        const grosor = Number(grosorAristas.value);
+        const radio = Number(radioVertices.value);
+        for (const landmarks of resultados.landmarks) {
+          drawingUtils.drawConnectors(
+            landmarks,
+            GestureRecognizer.HAND_CONNECTIONS,
+            { color: colorAristas.value, lineWidth: grosor }
+          );
+          drawingUtils.drawLandmarks(landmarks, {
+            color: colorVertices.value,
+            lineWidth: Math.max(1, grosor * 0.5),
+            radius: radio
+          });
+        }
+      }
+      ctx.restore();
+
+      let gestoIzq = null;
+      let gestoDer = null;
+      const emojisDetectados = [];
+
+      if (numManos > 0) {
+        const manos = resultados.landmarks.map((landmarks, i) => {
+          const cat = resultados.gestures?.[i]?.[0]?.categoryName;
+          let clave = null;
+          if (cat && GESTOS[cat]) clave = cat;
+          else if (esCorazonCoreano(landmarks)) clave = "Finger_Heart";
+
+          let xVisual = landmarks[0].x;
+          if (fuenteActual === "camara") xVisual = 1 - xVisual;
+          return { clave, xVisual };
+        }).sort((a, b) => a.xVisual - b.xVisual);
+
+        if (manos.length === 1 && manos[0].clave) {
+          if (manos[0].xVisual < 0.5) gestoIzq = manos[0].clave;
+          else gestoDer = manos[0].clave;
+          emojisDetectados.push(GESTOS[manos[0].clave].emoji);
+        } else if (manos.length >= 2) {
+          if (manos[0].clave) { gestoIzq = manos[0].clave; emojisDetectados.push(GESTOS[manos[0].clave].emoji); }
+          if (manos[1].clave) { gestoDer = manos[1].clave; emojisDetectados.push(GESTOS[manos[1].clave].emoji); }
+        }
+      }
+
+      if (gestoIzq) { popupImgIzq.src = GESTOS[gestoIzq].img; popupIzq.classList.add("visible"); }
+      else { popupIzq.classList.remove("visible"); }
+
+      if (gestoDer) { popupImgDer.src = GESTOS[gestoDer].img; popupDer.classList.add("visible"); }
+      else { popupDer.classList.remove("visible"); }
+
+      if (emojisDetectados.length > 0) estado.textContent = `Gestos (${numManos}): ${emojisDetectados.join("  ")}`;
+      else if (numManos > 0) estado.textContent = `Manos detectadas: ${numManos}`;
+      else estado.textContent = "Sin manos detectadas";
+    }
+
+    function detenerCamara(actualizarTexto = true) {
+      if (webcam.srcObject) {
+        webcam.srcObject.getTracks().forEach((t) => t.stop());
+        webcam.srcObject = null;
+      }
+      camaraActiva = false;
+      if (actualizarTexto) animarTextoBoton("Activar Cámara");
+    }
+
+    btnAccionPrincipal.addEventListener("click", async () => {
+      efectoSquishy(btnAccionPrincipal);
+      if (!gestureRecognizer) return;
+
+      if (fuenteActual === "archivo") {
+        inputArchivo.click();
+        return;
+      }
+
+      if (!camaraActiva) {
+        try {
+          await asegurarRunningMode("VIDEO");
+          const stream = await navigator.mediaDevices.getUserMedia({ video: true });
+          webcam.srcObject = stream;
+          webcam.addEventListener("loadeddata", bucleCamara, { once: true });
+          camaraActiva = true;
+          animarTextoBoton("Detener Cámara");
+          estado.textContent = "Detectando...";
+        } catch {
+          estado.textContent = "Sin cámara. Usa 'Foto / Video'.";
+        }
+      } else {
+        detenerCamara(true);
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        ocultarPopups();
+        estado.textContent = "Cámara detenida";
+      }
+    });
+
+    function bucleCamara() {
+      if (!camaraActiva || fuenteActual !== "camara") return;
+      const ahora = performance.now();
+      if (webcam.currentTime !== ultimoTiempoCam) {
+        ultimoTiempoCam = webcam.currentTime;
+        const resultados = gestureRecognizer.recognizeForVideo(webcam, ahora);
+        dibujarResultados(resultados, webcam.videoWidth, webcam.videoHeight);
+      }
+      frameId = requestAnimationFrame(bucleCamara);
+    }
+
+    inputArchivo.addEventListener("change", async (e) => {
+      const archivo = e.target.files[0];
+      if (!archivo || !gestureRecognizer) return;
+
+      if (urlArchivoActual) URL.revokeObjectURL(urlArchivoActual);
+      urlArchivoActual = URL.createObjectURL(archivo);
+      if (frameId) cancelAnimationFrame(frameId);
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      ocultarPopups();
+      ultimosResultados = null;
+
+      if (archivo.type.startsWith("image/")) {
+        videoArchivo.pause();
+        videoArchivo.classList.add("oculto");
+        imagenArchivo.classList.remove("oculto");
+        imagenArchivo.src = urlArchivoActual;
+
+        imagenArchivo.onload = async () => {
+          await asegurarRunningMode("IMAGE");
+          const resultados = gestureRecognizer.recognize(imagenArchivo);
+          dibujarResultados(resultados, imagenArchivo.naturalWidth, imagenArchivo.naturalHeight);
+        };
+      } else if (archivo.type.startsWith("video/")) {
+        imagenArchivo.classList.add("oculto");
+        videoArchivo.classList.remove("oculto");
+        videoArchivo.src = urlArchivoActual;
+
+        videoArchivo.onloadeddata = async () => {
+          await asegurarRunningMode("VIDEO");
+          ultimoTiempoVid = -1;
+          videoArchivo.play();
+          bucleVideo();
+        };
+      }
+    });
+
+    function bucleVideo() {
+      if (fuenteActual !== "archivo" || videoArchivo.classList.contains("oculto")) return;
+      if (!videoArchivo.paused && !videoArchivo.ended) {
+        const ahora = performance.now();
+        if (videoArchivo.currentTime !== ultimoTiempoVid) {
+          ultimoTiempoVid = videoArchivo.currentTime;
+          const resultados = gestureRecognizer.recognizeForVideo(videoArchivo, ahora);
+          dibujarResultados(resultados, videoArchivo.videoWidth, videoArchivo.videoHeight);
+        }
+      }
+      frameId = requestAnimationFrame(bucleVideo);
+    }
+
+    iniciarMediaPipe();
+  </script>
+</body>
+</html>
