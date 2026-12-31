@@ -11,12 +11,11 @@
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; }
 
-    /* Misma duración y curva exacta que power2.inOut de GSAP */
     :root {
       --duracion-tema: 0.95s;
       --curva-tema: cubic-bezier(0.45, 0, 0.55, 1);
 
-      /* Tema DÍA (nube crema + cielo azul + tonos salvia/terracota) */
+      /* Tema DÍA */
       --superficie: rgba(255, 253, 247, 0.94);
       --superficie-solida: #fffdf7;
       --borde: #1e293b;
@@ -40,7 +39,7 @@
       --dim-color: #5b4b8a;
     }
 
-    /* Tema ATARDECER / NOCHE (morado más claro y suave + durazno/salvia) */
+    /* Tema ATARDECER / NOCHE */
     body.tema-noche {
       --superficie: rgba(86, 66, 110, 0.9);
       --superficie-solida: #584470;
@@ -65,6 +64,10 @@
       --dim-color: #f7c8d0;
     }
 
+    html {
+      overflow-x: hidden;
+    }
+
     body {
       font-family: "Nunito", system-ui, -apple-system, sans-serif;
       color: var(--texto);
@@ -77,6 +80,72 @@
       padding: 1.5rem 1rem 2.5rem;
       gap: 0.9rem;
     }
+
+    /* Bloquea scroll mientras está el skeleton */
+    body.cargando {
+      overflow: hidden;
+      height: 100vh;
+    }
+
+    /* ===== LOADING SKELETON SCREEN CON BRILLO SHIMMER ===== */
+    .skeleton-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 999;
+      background: linear-gradient(180deg, #5ea0e6 0%, #7eb8f0 58%, #7da657 58%, #5f8c3e 100%);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: flex-start;
+      padding: 2rem 1rem;
+      gap: 0.95rem;
+      opacity: 1;
+      transition: opacity 0.45s ease, visibility 0.45s ease;
+    }
+    .skeleton-overlay.oculto-fade {
+      opacity: 0;
+      visibility: hidden;
+      pointer-events: none;
+    }
+    .sk-box {
+      position: relative;
+      overflow: hidden;
+      background-color: rgba(255, 253, 247, 0.34);
+      border: 1.5px solid rgba(255, 253, 247, 0.4);
+    }
+    .sk-box::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      transform: translateX(-100%);
+      background: linear-gradient(
+        105deg,
+        transparent 20%,
+        rgba(255, 255, 255, 0.55) 50%,
+        transparent 80%
+      );
+      animation: sk-shimmer 1.35s infinite ease-in-out;
+    }
+    @keyframes sk-shimmer {
+      100% { transform: translateX(100%); }
+    }
+    .sk-titulo { width: min(290px, 78%); height: 34px; border-radius: 12px; }
+    .sk-sub { width: min(250px, 68%); height: 18px; border-radius: 999px; }
+    .sk-fila-tabs { display: flex; gap: 1rem; flex-wrap: wrap; justify-content: center; margin-top: 0.3rem; }
+    .sk-tab { width: 175px; height: 42px; border-radius: 999px; }
+    .sk-tab-2 { width: 145px; height: 42px; border-radius: 12px; }
+    .sk-info { width: min(290px, 82%); height: 34px; border-radius: 999px; }
+    .sk-visor { width: min(760px, 100%); aspect-ratio: 16 / 9; border-radius: 22px; }
+    .sk-btn { width: 220px; height: 46px; border-radius: 14px; }
+    .sk-fila-cards {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.85rem;
+      width: min(760px, 100%);
+      justify-content: center;
+    }
+    .sk-card { flex: 1 1 280px; height: 52px; border-radius: 16px; }
+    /* ===== FIN SKELETON ===== */
 
     /* Transición 100% sincronizada */
     .subtitulo,
@@ -107,14 +176,20 @@
         text-shadow var(--duracion-tema) var(--curva-tema);
     }
 
-    /* Capas de fondo: se alterna z-index para anochecer/amanecer sin flashazo */
+    /* Capas de fondo fijas en GPU (sin lag al scrollear en celular) */
     .bg-layer {
       position: fixed;
-      inset: 0;
+      top: 0;
+      left: 0;
+      width: 100vw;
+      height: 100lvh;
       background-size: cover;
-      background-position: center;
+      background-position: center center;
       background-repeat: no-repeat;
       pointer-events: none;
+      transform: translate3d(0, 0, 0);
+      will-change: opacity;
+      backface-visibility: hidden;
     }
     #bgCamara {
       background-image:
@@ -132,22 +207,26 @@
     }
     .grain-overlay {
       position: fixed;
-      inset: 0;
+      top: 0;
+      left: 0;
+      width: 100vw;
+      height: 100lvh;
       z-index: -1;
       pointer-events: none;
       opacity: 0.12;
       background-image: radial-gradient(#1f2937 0.7px, transparent 0.7px);
       background-size: 6px 6px;
+      transform: translate3d(0, 0, 0);
     }
 
-    /* Botón flotante de sonido (solo icono, estilo vidrio sincronizado) */
+    /* Botón flotante de sonido (solo icono) */
     .btn-sonido {
       position: fixed;
-      top: 1.15rem;
-      right: 1.15rem;
+      top: 1.05rem;
+      right: 1.05rem;
       z-index: 50;
-      width: 46px;
-      height: 46px;
+      width: 44px;
+      height: 44px;
       border-radius: 50%;
       background-color: rgba(255, 255, 255, 0.28);
       backdrop-filter: blur(8px);
@@ -170,15 +249,9 @@
       background-color: rgba(45, 28, 62, 0.48);
       border-color: rgba(255, 235, 220, 0.28);
     }
-    .btn-sonido:hover {
-      transform: translateY(-2px) scale(1.05);
-    }
-    .btn-sonido:active {
-      transform: scale(0.92);
-    }
-    .btn-sonido.silenciado {
-      opacity: 0.72;
-    }
+    .btn-sonido:hover { transform: translateY(-2px) scale(1.05); }
+    .btn-sonido:active { transform: scale(0.92); }
+    .btn-sonido.silenciado { opacity: 0.72; }
 
     /* Encabezado limpio */
     header {
@@ -190,7 +263,7 @@
     }
     h1 {
       font-family: "Fredoka", system-ui, sans-serif;
-      font-size: clamp(1.7rem, 4vw, 2.3rem);
+      font-size: clamp(1.55rem, 4vw, 2.3rem);
       color: var(--titulo-color);
       text-shadow: 0 3px 0 var(--titulo-sombra), 0 6px 16px rgba(30, 41, 59, 0.35);
       letter-spacing: 0.4px;
@@ -207,7 +280,7 @@
       letter-spacing: 0.2px;
     }
 
-    /* Dos grupos de controles con indicador deslizante tipo agua */
+    /* Dos grupos de controles con indicador deslizante */
     .fila-tabs {
       display: flex;
       flex-wrap: wrap;
@@ -230,7 +303,7 @@
       text-shadow: 0 1.5px 0 var(--titulo-sombra);
     }
 
-    /* Grupo 1: Fuente -> Píldora ilustrada */
+    /* Grupo 1: Fuente */
     .tabs-fuente {
       position: relative;
       display: flex;
@@ -269,7 +342,7 @@
       color: #fff3eb;
     }
 
-    /* Grupo 2: Modo -> Pestañas suaves translúcidas (texto SIEMPRE blanco) */
+    /* Grupo 2: Modo */
     .tabs-modo {
       position: relative;
       display: flex;
@@ -319,7 +392,7 @@
       color: #fff3eb;
     }
 
-    /* Estado y Tamaño en una sola barra sutil de vidrio */
+    /* Barra de estado y tamaño */
     .info-bar {
       display: inline-flex;
       flex-wrap: wrap;
@@ -332,6 +405,7 @@
       border: 1.5px solid rgba(255, 255, 255, 0.35);
       border-radius: 999px;
       padding: 0.32rem 1rem;
+      max-width: min(760px, 100%);
     }
     body.tema-noche .info-bar {
       background-color: rgba(45, 28, 62, 0.42);
@@ -346,6 +420,7 @@
       font-weight: 700;
       color: var(--titulo-color);
       text-shadow: 0 1px 4px rgba(20, 12, 30, 0.35);
+      text-align: center;
     }
     #dimensiones {
       color: var(--titulo-color);
@@ -408,7 +483,7 @@
     #popupIzq { left: 14px; }
     #popupDer { right: 14px; }
 
-    /* Aristas y Vértices separados en 2 tarjetas distintas */
+    /* Aristas y Vértices */
     .fila-estilos {
       display: flex;
       flex-wrap: wrap;
@@ -433,7 +508,6 @@
     .card-aristas { background-color: var(--card-aristas); }
     .card-vertices { background-color: var(--card-vertices); }
 
-    /* Cuadro de color 100% relleno sin borde/padding interior */
     .color-wrap {
       width: 34px;
       height: 28px;
@@ -556,7 +630,7 @@
       margin-bottom: 0.5rem;
     }
 
-    /* Un solo botón principal con animación GSAP */
+    /* Botón principal */
     .controles { display: flex; flex-wrap: wrap; gap: 0.75rem; justify-content: center; }
     .btn-principal {
       background-color: var(--btn-principal-bg);
@@ -581,7 +655,7 @@
     .btn-texto { display: inline-block; }
     input[type="file"] { display: none; }
 
-    /* Hover suave para Fuente, Modo, Botón Principal y Cambiar */
+    /* Hover suave */
     .tabs-fuente .tab-btn:hover,
     .tabs-modo .tab-btn:hover {
       transform: translateY(-1px);
@@ -609,9 +683,71 @@
         border-color var(--duracion-tema) var(--curva-tema),
         box-shadow var(--duracion-tema) var(--curva-tema);
     }
+
+    /* ===== AJUSTES RESPONSIVE PARA CELULAR ===== */
+    @media (max-width: 560px) {
+      body {
+        padding: 1.1rem 0.85rem 2.2rem;
+      }
+      /* Espacio para que el botón de sonido no tape el título */
+      header {
+        width: 100%;
+        padding: 0 2.7rem;
+        margin-top: 0.25rem;
+      }
+      .btn-sonido {
+        top: 0.9rem;
+        right: 0.75rem;
+        width: 38px;
+        height: 38px;
+      }
+      .btn-sonido svg {
+        width: 18px;
+        height: 18px;
+      }
+      /* Barra de estado apilada limpia SIN "|" suelto */
+      .info-bar {
+        flex-direction: column;
+        gap: 0.28rem;
+        border-radius: 18px;
+        padding: 0.45rem 1.25rem;
+        width: min(300px, 100%);
+      }
+      #dimensiones {
+        padding-left: 0;
+        padding-top: 0.3rem;
+        border-left: none;
+        border-top: 1px solid rgba(255, 255, 255, 0.32);
+        width: 100%;
+      }
+      .popup-gesto {
+        width: 96px;
+        height: 96px;
+        top: 10px;
+      }
+      #popupIzq { left: 10px; }
+      #popupDer { right: 10px; }
+    }
   </style>
 </head>
-<body>
+<body class="cargando">
+
+  <!-- Loading Skeleton Screen con brillo shimmer -->
+  <div id="skeletonOverlay" class="skeleton-overlay" aria-hidden="true">
+    <div class="sk-box sk-titulo"></div>
+    <div class="sk-box sk-sub"></div>
+    <div class="sk-fila-tabs">
+      <div class="sk-box sk-tab"></div>
+      <div class="sk-box sk-tab-2"></div>
+    </div>
+    <div class="sk-box sk-info"></div>
+    <div class="sk-box sk-visor"></div>
+    <div class="sk-box sk-btn"></div>
+    <div class="sk-fila-cards">
+      <div class="sk-box sk-card"></div>
+      <div class="sk-box sk-card"></div>
+    </div>
+  </div>
 
   <!-- Botón flotante de sonido (solo icono) -->
   <button id="btnSonido" class="btn-sonido" aria-label="Silenciar o activar sonido" title="Sonido activado">
@@ -627,7 +763,7 @@
     </svg>
   </button>
 
-  <!-- Capas de fondo ilustradas (día <-> atardecer sin flashazo) -->
+  <!-- Capas de fondo ilustradas -->
   <div id="bgCamara" class="bg-layer"></div>
   <div id="bgArchivo" class="bg-layer"></div>
   <div class="grain-overlay"></div>
@@ -637,7 +773,6 @@
     <div id="subtituloDinamico" class="subtitulo">Cámara en vivo · Haz gestos frente a la cámara</div>
   </header>
 
-  <!-- Dos grupos con indicador líquido deslizante -->
   <div class="fila-tabs anim-entrada">
     <div class="grupo-control">
       <span class="grupo-label">Fuente</span>
@@ -677,7 +812,6 @@
     </div>
   </div>
 
-  <!-- Un solo botón principal que transiciona con GSAP -->
   <div class="controles anim-entrada">
     <button id="btnAccionPrincipal" class="btn-principal" disabled>
       <span id="textoBtnPrincipal" class="btn-texto">Activar Cámara</span>
@@ -685,7 +819,6 @@
     <input id="inputArchivo" type="file" accept="image/*,video/*" />
   </div>
 
-  <!-- Dos tarjetas separadas: Aristas y Vértices -->
   <div class="fila-estilos anim-entrada">
     <div class="card-estilo card-aristas">
       <label class="opcion">
@@ -712,13 +845,11 @@
     </div>
   </div>
 
-  <!-- Panel Modo Gestos -->
   <div id="panelGestos" class="panel panel-gestos anim-entrada">
     <div class="panel-titulo">Sube tu propia imagen para cada gesto</div>
     <div id="gridGestos" class="grid-gestos"></div>
   </div>
 
-  <!-- Panel Modo Portal -->
   <div id="panelPortal" class="panel panel-portal oculto">
     <img id="previewPortal" class="preview-portal" alt="Imagen del portal" />
     <div>
@@ -736,6 +867,7 @@
       DrawingUtils
     } from "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14";
 
+    const skeletonOverlay = document.getElementById("skeletonOverlay");
     const bgCamara = document.getElementById("bgCamara");
     const bgArchivo = document.getElementById("bgArchivo");
     const subtituloDinamico = document.getElementById("subtituloDinamico");
@@ -751,7 +883,50 @@
     const btnAccionPrincipal = document.getElementById("btnAccionPrincipal");
     const textoBtnPrincipal = document.getElementById("textoBtnPrincipal");
 
-    // Control de sonido soft / chill con Web Audio API
+    // Precarga fondos y fuentes antes de quitar el skeleton
+    function precargarImagen(src) {
+      return new Promise((resolve) => {
+        const img = new Image();
+        img.onload = resolve;
+        img.onerror = resolve;
+        img.src = src;
+      });
+    }
+
+    let skeletonCerrado = false;
+    function ocultarSkeleton() {
+      if (skeletonCerrado) return;
+      skeletonCerrado = true;
+      document.body.classList.remove("cargando");
+      skeletonOverlay.classList.add("oculto-fade");
+      setTimeout(() => skeletonOverlay.remove(), 500);
+
+      gsap.from(".anim-entrada", {
+        y: 16,
+        opacity: 0,
+        duration: 0.45,
+        stagger: 0.05,
+        ease: "back.out(1.3)"
+      });
+    }
+
+    const promesaRecursos = Promise.all([
+      precargarImagen("bg1.png"),
+      precargarImagen("bg2.png"),
+      document.fonts ? document.fonts.ready : Promise.resolve()
+    ]);
+
+    // Espera recursos o un máximo de 3.5s para no trabar la página
+    Promise.race([
+      promesaRecursos,
+      new Promise((resolve) => setTimeout(resolve, 3500))
+    ]).then(() => {
+      moverIndicador(indicadorFuente, tabCamara, "#5ea0e6", true);
+      moverIndicador(indicadorModo, tabModoGestos, colorIndicadorModo("gestos", false), true);
+      ocultarSkeleton();
+    });
+
+    // Control de sonido soft / chill
     let audioCtx;
     let sonidoActivo = true;
     const btnSonido = document.getElementById("btnSonido");
@@ -802,10 +977,8 @@
       }
     }
 
-    // Animación pro de cambio de texto del botón principal con GSAP
     function animarTextoBoton(nuevoTexto) {
       gsap.killTweensOf([textoBtnPrincipal, btnAccionPrincipal]);
-
       gsap.to(btnAccionPrincipal, {
         scaleX: 0.94,
         scaleY: 0.94,
@@ -820,7 +993,6 @@
           });
         }
       });
-
       gsap.to(textoBtnPrincipal, {
         y: -10,
         opacity: 0,
@@ -837,7 +1009,6 @@
       });
     }
 
-    // Color del indicador de Modo (Portal de día usa tu #e07a5f)
     function colorIndicadorModo(modo, esNoche) {
       if (modo === "gestos") {
         return esNoche ? "#9dc8a4" : "#89b664";
@@ -870,21 +1041,9 @@
       );
     }
 
-    window.addEventListener("load", () => {
-      moverIndicador(indicadorFuente, tabCamara, "#5ea0e6", true);
-      moverIndicador(indicadorModo, tabModoGestos, colorIndicadorModo("gestos", false), true);
-    });
     window.addEventListener("resize", () => {
       moverIndicador(indicadorFuente, fuenteActual === "camara" ? tabCamara : tabArchivo, null, true);
       moverIndicador(indicadorModo, modoInteraccion === "gestos" ? tabModoGestos : tabModoPortal, null, true);
-    });
-
-    gsap.from(".anim-entrada", {
-      y: 20,
-      opacity: 0,
-      duration: 0.5,
-      stagger: 0.07,
-      ease: "back.out(1.4)"
     });
 
     function efectoSquishy(el) {
@@ -895,13 +1054,11 @@
       );
     }
 
-    // Transición sincronizada (0.95s, power2.inOut) sin flashazo
+    // Fade reversible sin brincos ni teletransportes
     function animarFondo(irAArchivo) {
       const objetivo = irAArchivo ? 1 : 0;
       const actual = Number(gsap.getProperty(bgArchivo, "opacity")) || 0;
       const distancia = Math.abs(objetivo - actual);
-
-      // Duración proporcional para que al revertir rápido no se sienta lento ni de golpe
       const duracion = Math.max(0.18, 0.95 * distancia);
 
       gsap.to(bgArchivo, {
@@ -1161,7 +1318,6 @@
     tabModoGestos.addEventListener("click", () => cambiarModoInteraccion("gestos"));
     tabModoPortal.addEventListener("click", () => cambiarModoInteraccion("portal"));
 
-    // Conectar sonido soft/chill a todos los botones
     [tabCamara, tabArchivo, tabModoGestos, tabModoPortal].forEach((btn) => {
       btn.addEventListener("click", () => sonarClickChill("tab"));
     });
